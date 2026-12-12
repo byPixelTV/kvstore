@@ -1,0 +1,11 @@
+**
+!LICENSE
+!VERSION
+!dashboard/package.json
+!dashboard/bun.lock
+!dashboard/toolchain.ts
+!dashboard/tsconfig.json
+!dashboard/vite.config.ts
+!dashboard/src/**
+!dashboard/static/**
+!api/proto/kvstore/v1/*.proto

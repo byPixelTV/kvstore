@@ -154,6 +154,9 @@ message WatchResponse {
 message ScanRequest {
   string namespace = 1;
   bool use_vector_cursor = 2;
+  // Return batches of keys and revisions without values. Older servers may
+  // ignore this hint and send regular records. Checkpoints are unchanged.
+  bool key_revisions_only = 3;
 }
 message ScanResponse {
   uint64 snapshot_revision = 1;
@@ -165,6 +168,11 @@ message ScanResponse {
   string cursor = 6;
   uint32 shard = 7;
   int64 expires_at_unix_ms = 8;
+  message KeyRevision {
+    string key = 1;
+    uint64 revision = 2;
+  }
+  repeated KeyRevision key_revisions = 9;
 }
 
 // A fence is replicated within the source/target Raft group and applied in

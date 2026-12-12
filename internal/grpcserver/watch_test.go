@@ -71,6 +71,18 @@ func TestGRPCWatchResumeAndScan(t *testing.T) {
 	if !errors.Is(err, io.EOF) {
 		t.Fatalf("expected EOF, got %v", err)
 	}
+	compact, err := client.Scan(ctx, &kvstorev1.ScanRequest{Namespace: "n", KeyRevisionsOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if initial, err := compact.Recv(); err != nil || !initial.GetCheckpoint() {
+		t.Fatalf("compact checkpoint=%v err=%v", initial, err)
+	}
+	keys, err := compact.Recv()
+	if err != nil || len(keys.GetValue()) != 0 || len(keys.GetKeyRevisions()) != 1 ||
+		keys.KeyRevisions[0].Key != "k" || keys.KeyRevisions[0].Revision != 1 {
+		t.Fatalf("compact scan=%v err=%v", keys, err)
+	}
 	_, err = client.Delete(ctx, &kvstorev1.DeleteRequest{Namespace: "n", Key: "k"})
 	if err != nil {
 		t.Fatal(err)

@@ -190,11 +190,34 @@ func (s *Server) Watch(req *kvstorev1.WatchRequest, stream grpc.ServerStreamingS
 }
 
 func (s *Server) Scan(req *kvstorev1.ScanRequest, stream grpc.ServerStreamingServer[kvstorev1.ScanResponse]) error {
+	batch := &kvstorev1.ScanResponse{}
+	size := 0
+	flush := func() error {
+		if len(batch.KeyRevisions) == 0 {
+			return nil
+		}
+		err := stream.Send(batch)
+		batch = &kvstorev1.ScanResponse{}
+		size = 0
+		return err
+	}
 	err := s.service.ScanNamespace(stream.Context(), req.GetNamespace(), func(item storage.ScanItem) error {
+		if req.GetKeyRevisionsOnly() && !item.Checkpoint {
+			// Amortize gRPC framing while bounding memory for long keys.
+			if len(batch.KeyRevisions) == 512 || size+len(item.Key) > 256<<10 {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
+			batch.SnapshotRevision = item.SnapshotRevision
+			batch.KeyRevisions = append(batch.KeyRevisions, &kvstorev1.ScanResponse_KeyRevision{Key: item.Key, Revision: item.Revision})
+			size += len(item.Key)
+			return nil
+		}
 		return stream.Send(&kvstorev1.ScanResponse{SnapshotRevision: item.SnapshotRevision, Key: item.Key, Value: item.Value, Revision: item.Revision, Checkpoint: item.Checkpoint, ExpiresAtUnixMs: item.ExpiresAtUnixMS})
 	})
 	if err != nil {
 		return mapError(err)
 	}
-	return nil
+	return flush()
 }

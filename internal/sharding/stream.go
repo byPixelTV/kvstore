@@ -37,7 +37,7 @@ func (r *Router) Scan(req *kvstorev1.ScanRequest, stream grpc.ServerStreamingSer
 		if err != nil {
 			return err
 		}
-		in, err := client.Scan(stream.Context(), &kvstorev1.ScanRequest{Namespace: req.GetNamespace()})
+		in, err := client.Scan(stream.Context(), &kvstorev1.ScanRequest{Namespace: req.GetNamespace(), KeyRevisionsOnly: req.GetKeyRevisionsOnly()})
 		if err != nil {
 			return err
 		}
@@ -63,6 +63,25 @@ func (r *Router) Scan(req *kvstorev1.ScanRequest, stream grpc.ServerStreamingSer
 			}
 			if r.current().Epoch != epoch {
 				return status.Error(codes.Aborted, "routing changed during Scan; discard partial result and retry")
+			}
+			if req.GetKeyRevisionsOnly() && len(res.GetKeyRevisions()) > 0 {
+				out := &kvstorev1.ScanResponse{Shard: uint32(id)}
+				for _, item := range res.GetKeyRevisions() {
+					if r.current().owner(req.GetNamespace(), Slot(req.GetNamespace(), item.GetKey())) != id {
+						continue
+					}
+					rev, err := EncodeRevision(id, item.GetRevision())
+					if err != nil {
+						return status.Error(codes.Internal, err.Error())
+					}
+					out.KeyRevisions = append(out.KeyRevisions, &kvstorev1.ScanResponse_KeyRevision{Key: item.GetKey(), Revision: rev})
+				}
+				if len(out.KeyRevisions) > 0 {
+					if err := stream.Send(out); err != nil {
+						return err
+					}
+				}
+				continue
 			}
 			if r.current().owner(req.GetNamespace(), Slot(req.GetNamespace(), res.GetKey())) != id {
 				continue

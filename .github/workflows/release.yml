@@ -80,6 +80,9 @@ jobs:
             echo 'docker_tags<<EOF'
             echo "$tags"
             echo 'EOF'
+            echo 'dashboard_tags<<EOF'
+            echo "${tags//"$image:"/"$image-dashboard:"}"
+            echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
       - name: Skip previously published stable version
@@ -221,6 +224,20 @@ jobs:
           build-args: |
             BUILD_CHANNEL=${{ steps.meta.outputs.branch }}
           tags: ${{ steps.meta.outputs.docker_tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.build_version }}
+
+      - name: Build and publish dashboard image (amd64 + arm64)
+        if: steps.gate.outputs.publish == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./dashboard/Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.dashboard_tags }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}

@@ -1264,8 +1264,11 @@ type ScanRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Namespace       string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	UseVectorCursor bool                   `protobuf:"varint,2,opt,name=use_vector_cursor,json=useVectorCursor,proto3" json:"use_vector_cursor,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Return batches of keys and revisions without values. Older servers may
+	// ignore this hint and send regular records. Checkpoints are unchanged.
+	KeyRevisionsOnly bool `protobuf:"varint,3,opt,name=key_revisions_only,json=keyRevisionsOnly,proto3" json:"key_revisions_only,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ScanRequest) Reset() {
@@ -1312,6 +1315,13 @@ func (x *ScanRequest) GetUseVectorCursor() bool {
 	return false
 }
 
+func (x *ScanRequest) GetKeyRevisionsOnly() bool {
+	if x != nil {
+		return x.KeyRevisionsOnly
+	}
+	return false
+}
+
 type ScanResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	SnapshotRevision uint64                 `protobuf:"varint,1,opt,name=snapshot_revision,json=snapshotRevision,proto3" json:"snapshot_revision,omitempty"`
@@ -1320,9 +1330,10 @@ type ScanResponse struct {
 	Revision         uint64                 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
 	Checkpoint       bool                   `protobuf:"varint,5,opt,name=checkpoint,proto3" json:"checkpoint,omitempty"`
 	// Final checkpoint after ALL shard snapshots have completed.
-	Cursor          string `protobuf:"bytes,6,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Shard           uint32 `protobuf:"varint,7,opt,name=shard,proto3" json:"shard,omitempty"`
-	ExpiresAtUnixMs int64  `protobuf:"varint,8,opt,name=expires_at_unix_ms,json=expiresAtUnixMs,proto3" json:"expires_at_unix_ms,omitempty"`
+	Cursor          string                      `protobuf:"bytes,6,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Shard           uint32                      `protobuf:"varint,7,opt,name=shard,proto3" json:"shard,omitempty"`
+	ExpiresAtUnixMs int64                       `protobuf:"varint,8,opt,name=expires_at_unix_ms,json=expiresAtUnixMs,proto3" json:"expires_at_unix_ms,omitempty"`
+	KeyRevisions    []*ScanResponse_KeyRevision `protobuf:"bytes,9,rep,name=key_revisions,json=keyRevisions,proto3" json:"key_revisions,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1411,6 +1422,13 @@ func (x *ScanResponse) GetExpiresAtUnixMs() int64 {
 		return x.ExpiresAtUnixMs
 	}
 	return 0
+}
+
+func (x *ScanResponse) GetKeyRevisions() []*ScanResponse_KeyRevision {
+	if x != nil {
+		return x.KeyRevisions
+	}
+	return nil
 }
 
 // A fence is replicated within the source/target Raft group and applied in
@@ -1511,6 +1529,58 @@ func (*FenceSlotResponse) Descriptor() ([]byte, []int) {
 	return file_kvstore_v1_kvstore_proto_rawDescGZIP(), []int{22}
 }
 
+type ScanResponse_KeyRevision struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Revision      uint64                 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScanResponse_KeyRevision) Reset() {
+	*x = ScanResponse_KeyRevision{}
+	mi := &file_kvstore_v1_kvstore_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanResponse_KeyRevision) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanResponse_KeyRevision) ProtoMessage() {}
+
+func (x *ScanResponse_KeyRevision) ProtoReflect() protoreflect.Message {
+	mi := &file_kvstore_v1_kvstore_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanResponse_KeyRevision.ProtoReflect.Descriptor instead.
+func (*ScanResponse_KeyRevision) Descriptor() ([]byte, []int) {
+	return file_kvstore_v1_kvstore_proto_rawDescGZIP(), []int{20, 0}
+}
+
+func (x *ScanResponse_KeyRevision) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ScanResponse_KeyRevision) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
 var File_kvstore_v1_kvstore_proto protoreflect.FileDescriptor
 
 const file_kvstore_v1_kvstore_proto_rawDesc = "" +
@@ -1603,10 +1673,11 @@ const file_kvstore_v1_kvstore_proto_rawDesc = "" +
 	"checkpoint\x12\x16\n" +
 	"\x06cursor\x18\a \x01(\tR\x06cursor\x12\x14\n" +
 	"\x05shard\x18\b \x01(\rR\x05shard\x12+\n" +
-	"\x12expires_at_unix_ms\x18\t \x01(\x03R\x0fexpiresAtUnixMs\"W\n" +
+	"\x12expires_at_unix_ms\x18\t \x01(\x03R\x0fexpiresAtUnixMs\"\x85\x01\n" +
 	"\vScanRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12*\n" +
-	"\x11use_vector_cursor\x18\x02 \x01(\bR\x0fuseVectorCursor\"\xfa\x01\n" +
+	"\x11use_vector_cursor\x18\x02 \x01(\bR\x0fuseVectorCursor\x12,\n" +
+	"\x12key_revisions_only\x18\x03 \x01(\bR\x10keyRevisionsOnly\"\x82\x03\n" +
 	"\fScanResponse\x12+\n" +
 	"\x11snapshot_revision\x18\x01 \x01(\x04R\x10snapshotRevision\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -1617,7 +1688,11 @@ const file_kvstore_v1_kvstore_proto_rawDesc = "" +
 	"checkpoint\x12\x16\n" +
 	"\x06cursor\x18\x06 \x01(\tR\x06cursor\x12\x14\n" +
 	"\x05shard\x18\a \x01(\rR\x05shard\x12+\n" +
-	"\x12expires_at_unix_ms\x18\b \x01(\x03R\x0fexpiresAtUnixMs\"\\\n" +
+	"\x12expires_at_unix_ms\x18\b \x01(\x03R\x0fexpiresAtUnixMs\x12I\n" +
+	"\rkey_revisions\x18\t \x03(\v2$.kvstore.v1.ScanResponse.KeyRevisionR\fkeyRevisions\x1a;\n" +
+	"\vKeyRevision\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x04R\brevision\"\\\n" +
 	"\x10FenceSlotRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
 	"\x04slot\x18\x02 \x01(\rR\x04slot\x12\x16\n" +
@@ -1652,7 +1727,7 @@ func file_kvstore_v1_kvstore_proto_rawDescGZIP() []byte {
 }
 
 var file_kvstore_v1_kvstore_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_kvstore_v1_kvstore_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_kvstore_v1_kvstore_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_kvstore_v1_kvstore_proto_goTypes = []any{
 	(ReadConsistency)(0),               // 0: kvstore.v1.ReadConsistency
 	(*GetRequest)(nil),                 // 1: kvstore.v1.GetRequest
@@ -1678,6 +1753,7 @@ var file_kvstore_v1_kvstore_proto_goTypes = []any{
 	(*ScanResponse)(nil),               // 21: kvstore.v1.ScanResponse
 	(*FenceSlotRequest)(nil),           // 22: kvstore.v1.FenceSlotRequest
 	(*FenceSlotResponse)(nil),          // 23: kvstore.v1.FenceSlotResponse
+	(*ScanResponse_KeyRevision)(nil),   // 24: kvstore.v1.ScanResponse.KeyRevision
 }
 var file_kvstore_v1_kvstore_proto_depIdxs = []int32{
 	0,  // 0: kvstore.v1.GetRequest.consistency:type_name -> kvstore.v1.ReadConsistency
@@ -1685,31 +1761,32 @@ var file_kvstore_v1_kvstore_proto_depIdxs = []int32{
 	9,  // 2: kvstore.v1.BatchWriteResponse.results:type_name -> kvstore.v1.BatchWriteResult
 	11, // 3: kvstore.v1.TransactionRequest.checks:type_name -> kvstore.v1.TransactionCheck
 	7,  // 4: kvstore.v1.TransactionRequest.operations:type_name -> kvstore.v1.BatchWriteOperation
-	1,  // 5: kvstore.v1.KVStore.Get:input_type -> kvstore.v1.GetRequest
-	3,  // 6: kvstore.v1.KVStore.Set:input_type -> kvstore.v1.SetRequest
-	5,  // 7: kvstore.v1.KVStore.Delete:input_type -> kvstore.v1.DeleteRequest
-	8,  // 8: kvstore.v1.KVStore.BatchWrite:input_type -> kvstore.v1.BatchWriteRequest
-	12, // 9: kvstore.v1.KVStore.Transact:input_type -> kvstore.v1.TransactionRequest
-	14, // 10: kvstore.v1.KVStore.ControlTransaction:input_type -> kvstore.v1.TransactionControlRequest
-	16, // 11: kvstore.v1.KVStore.Head:input_type -> kvstore.v1.HeadRequest
-	18, // 12: kvstore.v1.KVStore.Watch:input_type -> kvstore.v1.WatchRequest
-	20, // 13: kvstore.v1.KVStore.Scan:input_type -> kvstore.v1.ScanRequest
-	22, // 14: kvstore.v1.KVStore.FenceSlot:input_type -> kvstore.v1.FenceSlotRequest
-	2,  // 15: kvstore.v1.KVStore.Get:output_type -> kvstore.v1.GetResponse
-	4,  // 16: kvstore.v1.KVStore.Set:output_type -> kvstore.v1.SetResponse
-	6,  // 17: kvstore.v1.KVStore.Delete:output_type -> kvstore.v1.DeleteResponse
-	10, // 18: kvstore.v1.KVStore.BatchWrite:output_type -> kvstore.v1.BatchWriteResponse
-	13, // 19: kvstore.v1.KVStore.Transact:output_type -> kvstore.v1.TransactionResponse
-	15, // 20: kvstore.v1.KVStore.ControlTransaction:output_type -> kvstore.v1.TransactionControlResponse
-	17, // 21: kvstore.v1.KVStore.Head:output_type -> kvstore.v1.HeadResponse
-	19, // 22: kvstore.v1.KVStore.Watch:output_type -> kvstore.v1.WatchResponse
-	21, // 23: kvstore.v1.KVStore.Scan:output_type -> kvstore.v1.ScanResponse
-	23, // 24: kvstore.v1.KVStore.FenceSlot:output_type -> kvstore.v1.FenceSlotResponse
-	15, // [15:25] is the sub-list for method output_type
-	5,  // [5:15] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	24, // 5: kvstore.v1.ScanResponse.key_revisions:type_name -> kvstore.v1.ScanResponse.KeyRevision
+	1,  // 6: kvstore.v1.KVStore.Get:input_type -> kvstore.v1.GetRequest
+	3,  // 7: kvstore.v1.KVStore.Set:input_type -> kvstore.v1.SetRequest
+	5,  // 8: kvstore.v1.KVStore.Delete:input_type -> kvstore.v1.DeleteRequest
+	8,  // 9: kvstore.v1.KVStore.BatchWrite:input_type -> kvstore.v1.BatchWriteRequest
+	12, // 10: kvstore.v1.KVStore.Transact:input_type -> kvstore.v1.TransactionRequest
+	14, // 11: kvstore.v1.KVStore.ControlTransaction:input_type -> kvstore.v1.TransactionControlRequest
+	16, // 12: kvstore.v1.KVStore.Head:input_type -> kvstore.v1.HeadRequest
+	18, // 13: kvstore.v1.KVStore.Watch:input_type -> kvstore.v1.WatchRequest
+	20, // 14: kvstore.v1.KVStore.Scan:input_type -> kvstore.v1.ScanRequest
+	22, // 15: kvstore.v1.KVStore.FenceSlot:input_type -> kvstore.v1.FenceSlotRequest
+	2,  // 16: kvstore.v1.KVStore.Get:output_type -> kvstore.v1.GetResponse
+	4,  // 17: kvstore.v1.KVStore.Set:output_type -> kvstore.v1.SetResponse
+	6,  // 18: kvstore.v1.KVStore.Delete:output_type -> kvstore.v1.DeleteResponse
+	10, // 19: kvstore.v1.KVStore.BatchWrite:output_type -> kvstore.v1.BatchWriteResponse
+	13, // 20: kvstore.v1.KVStore.Transact:output_type -> kvstore.v1.TransactionResponse
+	15, // 21: kvstore.v1.KVStore.ControlTransaction:output_type -> kvstore.v1.TransactionControlResponse
+	17, // 22: kvstore.v1.KVStore.Head:output_type -> kvstore.v1.HeadResponse
+	19, // 23: kvstore.v1.KVStore.Watch:output_type -> kvstore.v1.WatchResponse
+	21, // 24: kvstore.v1.KVStore.Scan:output_type -> kvstore.v1.ScanResponse
+	23, // 25: kvstore.v1.KVStore.FenceSlot:output_type -> kvstore.v1.FenceSlotResponse
+	16, // [16:26] is the sub-list for method output_type
+	6,  // [6:16] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_kvstore_v1_kvstore_proto_init() }
@@ -1727,7 +1804,7 @@ func file_kvstore_v1_kvstore_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kvstore_v1_kvstore_proto_rawDesc), len(file_kvstore_v1_kvstore_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

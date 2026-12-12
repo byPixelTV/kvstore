@@ -146,12 +146,16 @@ func (s *fakeScanStream) Recv() (*kvstorev1.ScanResponse, error) {
 	s.index++
 	return v, nil
 }
-func (f *fakeShard) Scan(_ context.Context, _ *kvstorev1.ScanRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[kvstorev1.ScanResponse], error) {
+func (f *fakeShard) Scan(_ context.Context, req *kvstorev1.ScanRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[kvstorev1.ScanResponse], error) {
 	key := fmt.Sprintf("key%d", f.id)
 	for i := 0; Shard("mc", key) != f.id && i < 10000; i++ {
 		key = fmt.Sprintf("key-%d-%d", f.id, i)
 	}
-	return &fakeScanStream{items: []*kvstorev1.ScanResponse{{Checkpoint: true, SnapshotRevision: uint64(100 + f.id)}, {Key: key, Value: []byte("abc"), Revision: 9}}}, nil
+	item := &kvstorev1.ScanResponse{Key: key, Value: []byte("abc"), Revision: 9}
+	if req.KeyRevisionsOnly {
+		item = &kvstorev1.ScanResponse{KeyRevisions: []*kvstorev1.ScanResponse_KeyRevision{{Key: key, Revision: 9}}}
+	}
+	return &fakeScanStream{items: []*kvstorev1.ScanResponse{{Checkpoint: true, SnapshotRevision: uint64(100 + f.id)}, item}}, nil
 }
 
 type scanSink struct {
@@ -189,6 +193,18 @@ func TestScanHasFinalVectorCheckpoint(t *testing.T) {
 	c, err := DecodeCursor(final.GetCursor())
 	if err != nil || c != (Cursor{100, 101, 102}) {
 		t.Fatalf("wrong scan vector %v %v", c, err)
+	}
+	compact := &scanSink{ctx: context.Background()}
+	if err := r.Scan(&kvstorev1.ScanRequest{Namespace: "mc", UseVectorCursor: true, KeyRevisionsOnly: true}, compact); err != nil {
+		t.Fatal(err)
+	}
+	if len(compact.results) != 4 || compact.results[3].GetCursor() != final.GetCursor() {
+		t.Fatalf("unexpected compact scan %v", compact.results)
+	}
+	for i, item := range compact.results[:3] {
+		if len(item.KeyRevisions) != 1 || item.KeyRevisions[0].Key != sink.results[i].Key || item.KeyRevisions[0].Revision != sink.results[i].Revision {
+			t.Fatalf("compact shard %d item %v", i, item)
+		}
 	}
 }
 

@@ -1,0 +1,14 @@
+# Optional companion for an authenticated KVStore deployment.
+services:
+  dashboard:
+    image: ${KVSTORE_DASHBOARD_IMAGE:-ghcr.io/bypixeltv/kvstore-dashboard:latest}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    ports:
+      - '127.0.0.1:${KVSTORE_DASHBOARD_PORT:-3000}:3000'
+    environment:
+      ORIGIN: ${KVSTORE_DASHBOARD_ORIGIN:-http://localhost:${KVSTORE_DASHBOARD_PORT:-3000}}
+      KVSTORE_TLS_CA: ${KVSTORE_TLS_CA:-}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]

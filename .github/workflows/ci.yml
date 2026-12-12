@@ -70,6 +70,43 @@ jobs:
       - name: Test (race detector)
         run: go test -race -count=1 ./...
 
+  dashboard:
+    name: Dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.5'
+
+      - name: Check and build SvelteKit
+        working-directory: dashboard
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run check
+          bun run build
+
+      - name: Run Chromium against the dashboard and KVStore
+        run: |
+          go build -o "$RUNNER_TEMP/kvstore" ./cmd/kvstore
+          cd dashboard
+          bun --bun playwright install --with-deps chromium --only-shell
+          KVSTORE_TEST_BINARY="$RUNNER_TEMP/kvstore" bun run test:integration
+
+      - name: Smoke-test dashboard image
+        run: |
+          docker build --file dashboard/Dockerfile --tag kvstore-dashboard:ci .
+          container=$(docker run --detach -p 127.0.0.1::3000 kvstore-dashboard:ci)
+          trap 'docker logs "$container"; docker rm --force "$container"' EXIT
+          address=$(docker port "$container" 3000/tcp)
+          curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 \
+            --fail --silent --show-error --output "$RUNNER_TEMP/login.html" "http://$address/"
+          grep -q 'Connect to KVStore' "$RUNNER_TEMP/login.html"
+
   test-sdks:
     name: Test and package SDKs
     needs: test

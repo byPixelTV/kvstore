@@ -192,6 +192,14 @@ func (s *Store) applyGroup(group []writeRequest) {
 			if !staged || outcome != transaction.Committed {
 				continue
 			}
+			// A successful positive check already read the live record from
+			// this indexed batch. Reuse it for deletes instead of reading the
+			// value a second time. Later writes still update shadow in order.
+			for _, check := range req.transaction.Parts[0].Checks {
+				if check.Revision != 0 || check.MatchValue {
+					shadow[string(encodeKey(check.Namespace, check.Key))] = true
+				}
+			}
 			ops = req.transaction.Parts[0].Writes
 		} else if ops == nil {
 			ops = []storage.WriteOperation{{Namespace: req.namespace, Key: req.key, Value: req.value, Delete: req.kind == deleteKind, ExpiresAtUnixMS: req.expiresAtUnixMS}}

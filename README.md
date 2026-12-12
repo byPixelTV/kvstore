@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
+  <a href="dashboard/README.md">Dashboard</a> ·
   <a href="#sdks">SDKs</a> ·
   <a href="#change-events-and-recovery">Change streams</a> ·
   <a href="#deployment">Deployment</a> ·
@@ -36,7 +37,7 @@ or build the server from a checkout with the Compose quickstart.
 | --- | --- |
 | **Read and write** | Choose strong or eventual reads, set optional key expirations, and batch writes within a shard. |
 | **Watch and recover** | Subscribe to a key or namespace, resume from a cursor, and rebuild state from a snapshot. |
-| **Operate** | Browse records, watch changes and manage API keys in the [`kvctl` terminal console](deploy/kvctl.md). |
+| **Operate** | Browse records, submit batches, monitor changes and manage API keys with the [SvelteKit dashboard](dashboard/README.md) or [`kvctl` terminal console](deploy/kvctl.md). The dashboard also supports [bulk deletion](dashboard/README.md#bulk-delete). |
 | **Secure access** | Use bearer API keys or TLS with client certificates and namespace grants. See [production configuration](deploy/production.md). |
 
 ## Quickstart
@@ -53,6 +54,12 @@ docker compose up -d --wait
 Compose pulls the latest stable image and keeps data and credentials in its persistent
 volume. See [standalone setup](deploy/production.md#quick-setup-for-one-linux-host)
 for the key format and client settings.
+
+To add the web dashboard, save [`compose.dashboard.yml`](compose.dashboard.yml) alongside
+`compose.yaml` and run `docker compose -f compose.yaml -f compose.dashboard.yml up -d`.
+Open [localhost:3000](http://localhost:3000) and enter `kvstore`, port `50051`, **No TLS**
+and your API key for this private Compose network. See [dashboard setup](dashboard/README.md)
+for local builds, TLS and reverse proxy settings.
 
 ### Local development
 
