@@ -97,7 +97,7 @@ sharded deployment. See [release channels](#release-channels) for package versio
 | Runtime | SDK | Stable package |
 | --- | --- | --- |
 | Kotlin/JVM 17+ | [sdk/kotlin](sdk/kotlin) | `dev.bypixel:kvstore` on [ByPixel Maven](https://repo.bypixel.dev/releases/) |
-| Go 1.27.4+ | [sdk/go](sdk/go) | `github.com/byPixelTV/kvstore/sdk/go` |
+| Go 1.27.5+ | [sdk/go](sdk/go) | `github.com/byPixelTV/kvstore/sdk/go` |
 | Node.js 22+ | [sdk/typescript](sdk/typescript) | `@bypixeltv/kvstore` on npm |
 
 Clients use TLS by default. Pass an API key when the server requires bearer authentication.

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Builds from the checked-in Protobuf bindings and locked Go dependencies.
-FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS builder
 WORKDIR /src
 
 COPY . .

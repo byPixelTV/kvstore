@@ -191,7 +191,7 @@ if [[ "${SKIP_BUILD:-0}" != 1 || ! -x ./bin/kvbench ]]; then
   if command -v go >/dev/null 2>&1; then
     go build -trimpath -o ./bin/kvbench ./cmd/kvbench
   else
-    docker run --rm -v "$ROOT:/src" -w /src golang:1.27-bookworm \
+    docker run --rm -v "$ROOT:/src" -w /src golang:1.27.5-bookworm \
       sh -c 'mkdir -p bin && go build -trimpath -o ./bin/kvbench ./cmd/kvbench'
   fi
 fi
