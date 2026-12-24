@@ -118,7 +118,7 @@ repositories {
     maven("https://repo.bypixel.dev/releases/")
 }
 dependencies {
-    implementation("dev.bypixel:kvstore:1.2.2")
+    implementation("dev.bypixel:kvstore:1.3.0")
 }
 ```
 
@@ -180,7 +180,7 @@ longer needed and close the client to stop its watches.
 See the [Go SDK guide](sdk/go/README.md) for namespace cache examples.
 
 ```sh
-go get github.com/byPixelTV/kvstore/sdk/go@v1.2.2
+go get github.com/byPixelTV/kvstore/sdk/go@v1.3.0
 ```
 
 ```go
