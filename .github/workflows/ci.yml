@@ -129,10 +129,14 @@ jobs:
           cache: npm
           cache-dependency-path: sdk/typescript/package-lock.json
 
+      - name: Set up Rust
+        run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --no-self-update
+
       - name: Test clients against KVStore and verify packages
         shell: bash
         env:
           BUILD_VERSION: ${{ needs.test.outputs.build_version }}
+          RUSTUP_TOOLCHAIN: '1.88.0'
         run: |
           set -euo pipefail
           version="$BUILD_VERSION"

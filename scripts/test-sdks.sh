@@ -43,6 +43,17 @@ if [[ "$ready" != true ]]; then
 fi
 
 go test -count=1 ./sdk/go
+cmp api/proto/kvstore/v1/kvstore.proto sdk/rust/proto/kvstore.proto
+cmp LICENSE sdk/rust/LICENSE
+rust_source="$fixture/rust-sdk"
+bash scripts/stage-rust-sdk.sh "$version" "$rust_source"
+(
+  cd "$rust_source"
+  cargo fmt --check
+  cargo test --locked
+  cargo test --locked --test server -- --ignored
+  cargo package --locked
+)
 (
   cd sdk/kotlin
   bash ./gradlew --no-daemon "-PsdkVersion=$maven_version" test publishMavenPublicationToVerificationRepository

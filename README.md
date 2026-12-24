@@ -27,7 +27,7 @@
 
 KVStore stores binary values under namespace and key pairs in Pebble. It runs as a single
 process for local development or uses Raft replication and a routing layer for sharded
-deployments. Applications can read and write through Kotlin, Go or TypeScript and subscribe to
+deployments. Applications can read and write through Kotlin, Go, TypeScript or Rust and subscribe to
 committed changes through the same API.
 
 Download stable binaries from the [Releases page](https://github.com/byPixelTV/kvstore/releases/latest)
@@ -99,14 +99,15 @@ sharded deployment. See [release channels](#release-channels) for package versio
 | Kotlin/JVM 17+ | [sdk/kotlin](sdk/kotlin) | `dev.bypixel:kvstore` on [ByPixel Maven](https://repo.bypixel.dev/releases/) |
 | Go 1.27.5+ | [sdk/go](sdk/go) | `github.com/byPixelTV/kvstore/sdk/go` |
 | Node.js 22+ | [sdk/typescript](sdk/typescript) | `@bypixeltv/kvstore` on npm |
+| Rust 1.88+ | [sdk/rust](sdk/rust) | `bypixel-kvstore` on [crates.io](https://crates.io/crates/bypixel-kvstore) |
 
 Clients use TLS by default. Pass an API key when the server requires bearer authentication.
-All three accept custom trust roots and client certificates. Use explicit plaintext settings for a local plaintext endpoint.
-All three support atomic callback transactions across shards, renewable key leases, and local
+All SDKs accept custom trust roots and client certificates. Use explicit plaintext settings for a local plaintext endpoint.
+Kotlin, Go and TypeScript support atomic callback transactions across shards, renewable key leases, and local
 namespace caches that follow committed changes.
 
 KVStore stores bytes. The typed helpers store UTF-8 JSON, so the same value can be read from
-Kotlin, Go and TypeScript. EraMC's `storeName` maps to `namespace` and its key stays the same.
+all four SDKs. EraMC's `storeName` maps to `namespace` and its key stays the same.
 Use the raw operations for binary data or a custom codec.
 
 ### Kotlin
@@ -231,6 +232,16 @@ try {
 Call `controller.abort()` from your application's shutdown or unsubscribe handler.
 Revisions and expiration timestamps in TypeScript responses are decimal strings to preserve 64-bit precision.
 
+### Rust
+
+```sh
+cargo add bypixel-kvstore
+```
+
+Use the [Rust SDK guide](sdk/rust/README.md) to connect from Tokio and read or write JSON.
+The client also supports raw bytes, conditional transactions, batch writes, scans, and
+resumable watches.
+
 ## Change events and recovery
 
 - Watch a namespace or a single key. Changes describe committed sets and deletes. Checkpoints
@@ -294,10 +305,10 @@ cursor formats.
 After CI tests the SDKs against an authenticated KVStore and installs the built npm tarball,
 the release workflow publishes the packages and existing server artifacts from the tested commit.
 
-| Channel | Go module tag | Maven | npm |
-| --- | --- | --- | --- |
-| `stable` | `v<VERSION>` | Releases repository, `<VERSION>` | `latest`, `<VERSION>` |
-| `nightly` | `v<VERSION>-SNAPSHOT.<run>.<attempt>` | Snapshots repository, `<VERSION>-SNAPSHOT` | `snapshot`, `<VERSION>-SNAPSHOT.<run>` |
+| Channel | Go module tag | Maven | npm | crates.io |
+| --- | --- | --- | --- | --- |
+| `stable` | `v<VERSION>` | Releases repository, `<VERSION>` | `latest`, `<VERSION>` | `<VERSION>` |
+| `nightly` | `v<VERSION>-SNAPSHOT.<run>.<attempt>` | Snapshots repository, `<VERSION>-SNAPSHOT` | `snapshot`, `<VERSION>-SNAPSHOT.<run>` | |
 
 Use the SDK commands above for the stable release. The [Compose quickstart](#quickstart)
 builds the server locally and works without GHCR access.
@@ -344,10 +355,23 @@ Leave the environment field empty and enable **Allow npm publish**. Trigger a su
 GitHub release within two days of saving the configuration.
 See the [npm Trusted Publishing docs](https://docs.npmjs.com/trusted-publishers/).
 
+### Publishing the Rust SDK
+
+Configure Trusted Publishing in the crate's settings with owner
+`byPixelTV`, repository `kvstore`, and workflow `release.yml`. Leave the environment field empty.
+Leave the `CRATES_IO_TOKEN` secret unset to use short-lived OIDC tokens for releases.
+[crates.io Trusted Publishing](https://crates.io/docs/trusted-publishing/)
+
+A successful CI run from a push to `stable` publishes `bypixel-kvstore` using [VERSION](VERSION).
+CI sets the Rust package version and updates its lockfile in a staging directory. The release job
+skips versions that crates.io already has.
+
 ## Development
 
 Run the server tests with the race detector on Linux, then test and package the SDKs against an
-isolated KVStore instance. The second command also needs JDK 21 and Node.js 24.
+isolated KVStore instance. The second command also needs JDK 21, Node.js 24, and Rust 1.88+
+with `rustfmt`. When updating the gRPC contract, refresh the Rust crate's copy at
+`sdk/rust/proto/kvstore.proto` from `api/proto/kvstore/v1/kvstore.proto`.
 
 ```sh
 go test -race ./...

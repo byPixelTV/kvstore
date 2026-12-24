@@ -258,3 +258,85 @@ jobs:
             args+=(--prerelease --latest=false)
           fi
           gh release create "$TAG" ./dist/*/* "${args[@]}"
+
+  publish-rust:
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.head_branch == 'stable' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Check crates.io for the SDK version
+        id: crate
+        shell: bash
+        env:
+          BOOTSTRAP_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f sdk/rust/Cargo.toml ]]; then
+            exit 0
+          fi
+          version=$(cat VERSION)
+          registry_json="$RUNNER_TEMP/rust-crate.json"
+          status=$(curl --silent --show-error --retry 3 --max-time 30 \
+            --user-agent "$GITHUB_REPOSITORY release workflow" \
+            --output "$registry_json" --write-out '%{http_code}' \
+            https://crates.io/api/v1/crates/bypixel-kvstore)
+          case "$status" in
+            200)
+              if jq -e --arg version "$version" '.versions | any(.num == $version)' "$registry_json" >/dev/null; then
+                echo "bypixel-kvstore $version is already published"
+                exit 0
+              fi
+              ;;
+            404)
+              if [[ -z "$BOOTSTRAP_TOKEN" ]]; then
+                echo 'Set the CRATES_IO_TOKEN Actions secret for the first crates.io publication.' >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "crates.io returned HTTP $status" >&2
+              exit 1
+              ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ -n "$BOOTSTRAP_TOKEN" ]]; then
+            echo 'auth=token' >> "$GITHUB_OUTPUT"
+          else
+            echo 'auth=oidc' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Rust
+        if: steps.crate.outputs.auth != ''
+        run: rustup toolchain install 1.88.0 --profile minimal --no-self-update
+
+      - name: Stage Rust SDK at the release version
+        if: steps.crate.outputs.auth != ''
+        env:
+          SDK_VERSION: ${{ steps.crate.outputs.version }}
+          RUSTUP_TOOLCHAIN: '1.88.0'
+        run: bash scripts/stage-rust-sdk.sh "$SDK_VERSION" "$RUNNER_TEMP/kvstore-rust"
+
+      - name: Authenticate with crates.io
+        if: steps.crate.outputs.auth == 'oidc'
+        id: crates-io
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish Rust SDK
+        if: steps.crate.outputs.auth == 'token' || steps.crate.outputs.auth == 'oidc'
+        working-directory: ${{ runner.temp }}/kvstore-rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token || secrets.CRATES_IO_TOKEN }}
+          RUSTUP_TOOLCHAIN: '1.88.0'
+        run: cargo publish --locked

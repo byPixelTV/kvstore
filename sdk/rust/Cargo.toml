@@ -1,0 +1,29 @@
+[package]
+name = "bypixel-kvstore"
+# CI sets the package version from the repository's VERSION file.
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Async gRPC client for ByPixel KVStore"
+license = "MIT"
+repository = "https://github.com/byPixelTV/kvstore"
+readme = "README.md"
+keywords = ["kvstore", "grpc", "key-value", "database"]
+categories = ["api-bindings", "database"]
+include = ["src/**", "proto/**", "tests/**", "build.rs", "README.md", "LICENSE"]
+
+[dependencies]
+prost = "0.14"
+serde = "1"
+serde_json = "1"
+thiserror = "2"
+tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-ring", "tls-webpki-roots"] }
+tonic-prost = "0.14"
+
+[build-dependencies]
+prost-build = "0.14"
+protoc-bin-vendored = "3"
+tonic-prost-build = { version = "0.14", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "time"] }

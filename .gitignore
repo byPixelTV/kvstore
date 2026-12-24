@@ -9,6 +9,7 @@
 /sdk/kotlin/.gradle/
 /sdk/kotlin/.kotlin/
 /sdk/kotlin/build/
+/sdk/rust/target/
 /sdk/typescript/dist/
 /sdk/typescript/node_modules/
 /sdk/typescript/*.tgz
