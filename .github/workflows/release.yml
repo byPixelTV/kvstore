@@ -7,12 +7,18 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [stable, nightly]
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful stable CI run ID for the Rust SDK
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: kvstore-publish-${{ github.event.workflow_run.head_branch }}
+  group: kvstore-publish-${{ github.event.workflow_run.head_branch || 'rust-stable' }}
   cancel-in-progress: false
 
 jobs:
@@ -259,7 +265,7 @@ jobs:
           fi
           gh release create "$TAG" ./dist/*/* "${args[@]}"
 
-  publish-rust:
+  dispatch-rust:
     if: >-
       ${{ github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push' &&
@@ -267,13 +273,53 @@ jobs:
           github.event.workflow_run.head_branch == 'stable' }}
     runs-on: ubuntu-latest
     permissions:
+      actions: write
+    steps:
+      # crates.io Trusted Publishing accepts workflow_dispatch but rejects workflow_run.
+      - name: Dispatch Rust publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f "ci_run_id=$CI_RUN_ID"
+
+  publish-rust:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    permissions:
       contents: read
+      actions: read
       id-token: write
     steps:
+      - name: Verify the stable CI run
+        id: ci
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ inputs.ci_run_id }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$CI_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo 'Expected a numeric CI run ID.' >&2
+            exit 1
+          fi
+          if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID" \
+            | jq -er --arg repo "$GITHUB_REPOSITORY" '
+                select(.path == ".github/workflows/ci.yml" and .event == "push" and
+                       .head_branch == "stable" and .head_repository.full_name == $repo and
+                       .status == "completed" and .conclusion == "success") | .head_sha'); then
+            echo 'Expected a successful CI push run from this repository on stable.' >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Checkout tested commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ steps.ci.outputs.sha }}
           persist-credentials: false
 
       - name: Check crates.io for the SDK version

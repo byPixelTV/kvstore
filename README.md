@@ -363,6 +363,8 @@ Leave the `CRATES_IO_TOKEN` secret unset to use short-lived OIDC tokens for rele
 [crates.io Trusted Publishing](https://crates.io/docs/trusted-publishing/)
 
 A successful CI run from a push to `stable` publishes `bypixel-kvstore` using [VERSION](VERSION).
+The release workflow dispatches a separate run for crates.io and verifies the CI run before
+checking out its commit.
 CI sets the Rust package version and updates its lockfile in a staging directory. The release job
 skips versions that crates.io already has.
 
